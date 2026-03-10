@@ -7,7 +7,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
-from image_metadata_tool import (
+from image_metadata import (
     collect_metadata,
     normalize_extensions,
     render_csv,
@@ -42,6 +42,7 @@ class MetadataApp:
         self.similar_var = tk.BooleanVar(value=False)
         self.related_files_var = tk.BooleanVar(value=False)
         self.privacy_audit_var = tk.BooleanVar(value=False)
+        self.integrity_check_var = tk.BooleanVar(value=False)
         self.geojson_export_var = tk.BooleanVar(value=False)
         self.similarity_threshold_var = tk.StringVar(value="8")
         self.redact_dir_var = tk.StringVar(value="")
@@ -136,11 +137,14 @@ class MetadataApp:
             options_frame, text="Privacy audit", variable=self.privacy_audit_var
         ).grid(row=3, column=1, sticky="w", padx=8, pady=6)
         ttk.Checkbutton(
+            options_frame, text="Integrity check", variable=self.integrity_check_var
+        ).grid(row=3, column=2, sticky="w", padx=8, pady=6)
+
+        ttk.Checkbutton(
             options_frame,
             text="Also export GeoJSON",
             variable=self.geojson_export_var,
-        ).grid(row=3, column=2, sticky="w", padx=8, pady=6)
-
+        ).grid(row=4, column=0, sticky="w", padx=8, pady=6)
         ttk.Label(options_frame, text="Output format:").grid(
             row=4, column=1, sticky="e", padx=(6, 4), pady=6
         )
@@ -286,6 +290,7 @@ class MetadataApp:
             similarity_threshold=similarity_threshold,
             include_related_files=self.related_files_var.get(),
             include_privacy_audit=self.privacy_audit_var.get(),
+            include_integrity=self.integrity_check_var.get(),
             redact_dir=redact_dir,
             allowed_extensions=allowed_extensions,
         )

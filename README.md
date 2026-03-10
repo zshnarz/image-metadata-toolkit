@@ -1,107 +1,159 @@
 # Image Metadata Toolkit
 
-This project now includes:
+A Python toolkit for extracting, auditing, comparing, and batch-renaming image metadata. Provides both a feature-rich CLI and a desktop GUI.
 
-- `image_metadata_tool.py`: CLI extractor for image metadata.
-- `image_metadata_gui.py`: desktop app with drag-and-drop support.
+## Features
 
-The tool extracts file metadata, image properties, EXIF/GPS payloads, and a camera-focused summary (make/model/lens/capture date/exposure details/GPS coordinates).
+### Extraction
+- EXIF, GPS, IPTC, and ICC profile metadata
+- Camera summary (make, model, lens, ISO, aperture, focal length, exposure, GPS)
+- Embedded thumbnail detection
+- JSON, CSV, and GeoJSON output formats
+
+### Analysis
+- SHA-256 duplicate detection
+- Perceptual hash (dHash) similar-image detection with union-find clustering
+- Privacy audit — flags GPS, sensitive EXIF tags, timestamps, with risk scoring
+- Metadata integrity checks — detects dimension mismatches, editing software, date anomalies
+- Aggregate statistics — format distribution, camera counts, date ranges, megapixel averages
+
+### Actions
+- Metadata redaction — strip EXIF while preserving pixel content, ICC profile, and DPI
+- Batch rename — template-based renaming from EXIF data with dry-run preview
+- Metadata comparison — side-by-side diff between two images
+- Sidecar and related-file discovery
+- Reverse geocoding — GPS coordinates to place names (optional dependency)
 
 ## Requirements
 
 - Python 3.9+
-- Pillow (`pip install pillow`)
-- Optional for drag-and-drop desktop support: `tkinterdnd2` (`pip install tkinterdnd2`)
+- Pillow >= 10.0
 
-## CLI Features
+### Optional Dependencies
+- `tkinterdnd2` — drag-and-drop support in the GUI
+- `reverse_geocoder` — offline reverse geocoding for `--geocode`
 
-- JSON output (default)
-- CSV output (`--format csv`)
-- JSON + CSV in one run (`--format both`)
-- GeoJSON export for mapped photos (`--geojson-output`)
-- Camera-only mode (`--camera-only`) for compact catalog exports
-- Aggregate summary (`--summary`) with formats, top cameras, GPS counts, megapixel average, date range
-- Duplicate detection (`--detect-duplicates`) based on SHA-256
-- Similar-image detection (`--detect-similar`) using perceptual dHash + hamming distance threshold
-- Sidecar and related-file discovery (`--related-files`)
-- Privacy audit (`--privacy-audit`) for sensitive metadata tags and GPS signals
-- Metadata redaction export (`--redact-dir`) to generate stripped copies
-- Extension filtering (`--ext jpg png webp`)
+## Installation
+
+```bash
+pip install -e .
+```
+
+With optional dependencies:
+```bash
+pip install -e ".[gui,geocode,dev]"
+```
 
 ## CLI Usage
 
-Extract metadata from one file (JSON to stdout):
+The CLI has three subcommands: `extract` (default), `rename`, and `compare`.
+
+### Extract (default)
 
 ```bash
-python image_metadata_tool.py .\photo.jpg
+# Basic extraction (JSON to stdout)
+image-metadata photo.jpg
+
+# Recursive scan with summary and duplicate detection
+image-metadata extract ./images -r --summary --detect-duplicates
+
+# Privacy audit with integrity checks
+image-metadata extract ./images -r --privacy-audit --integrity-check --summary
+
+# Find perceptually similar images
+image-metadata extract ./images -r --detect-similar --p-hash --similarity-threshold 8 --summary
+
+# CSV export
+image-metadata extract ./images -r --format csv -o metadata.csv
+
+# JSON + CSV in one run
+image-metadata extract ./images -r --format both -o metadata.json --csv-output metadata.csv
+
+# GeoJSON map export
+image-metadata extract ./images -r --geojson-output photos.geojson --summary
+
+# Camera-only compact catalog
+image-metadata extract ./images -r --camera-only --format csv -o catalog.csv
+
+# Metadata redaction
+image-metadata extract ./images -r --privacy-audit --redact-dir ./redacted -o report.json
+
+# Reverse geocoding (requires reverse_geocoder)
+image-metadata extract ./images -r --geocode --summary
+
+# Extension filtering
+image-metadata extract ./images -r --ext jpg jpeg png
 ```
 
-Recursive folder scan with summary + duplicate detection:
+### Rename
 
 ```bash
-python image_metadata_tool.py .\images --recursive --summary --detect-duplicates
+# Preview renames (dry run)
+image-metadata rename ./photos --template "{date}_{make}_{model}_{seq}" --dry-run
+
+# Execute renames
+image-metadata rename ./photos -r --template "{year}/{month}/{day}/{seq}"
+
+# Available placeholders: {date}, {year}, {month}, {day}, {time}, {make},
+# {model}, {camera}, {iso}, {aperture}, {focal}, {width}, {height}, {seq}
 ```
 
-Find perceptually similar images:
+### Compare
 
 ```bash
-python image_metadata_tool.py .\images --recursive --detect-similar --similarity-threshold 8 --p-hash --summary
+# Compare metadata between two images
+image-metadata compare photo_original.jpg photo_edited.jpg
+
+# Include hash comparison and save to file
+image-metadata compare a.jpg b.jpg --hash -o diff.json
 ```
 
-CSV-only export:
-
-```bash
-python image_metadata_tool.py .\images --recursive --format csv --output .\metadata.csv
-```
-
-JSON + CSV export in one command:
-
-```bash
-python image_metadata_tool.py .\images --recursive --format both --output .\metadata.json --csv-output .\metadata.csv
-```
-
-Privacy audit + sidecar discovery:
-
-```bash
-python image_metadata_tool.py .\images --recursive --privacy-audit --related-files --summary
-```
-
-Create metadata-stripped copies while exporting report:
-
-```bash
-python image_metadata_tool.py .\images --recursive --privacy-audit --redact-dir .\redacted --output .\report.json
-```
-
-Export GPS-containing images to GeoJSON:
-
-```bash
-python image_metadata_tool.py .\images --recursive --geojson-output .\photos.geojson --summary
-```
-
-Compact camera catalog export:
-
-```bash
-python image_metadata_tool.py .\images --recursive --camera-only --format csv --output .\camera_catalog.csv
-```
-
-Limit scanning to specific types:
-
-```bash
-python image_metadata_tool.py .\images --recursive --ext jpg jpeg png
-```
-
-## Desktop App
-
-Launch:
+## Desktop GUI
 
 ```bash
 python image_metadata_gui.py
 ```
 
-In the GUI you can:
+The GUI supports:
+- Drag-and-drop file/folder input (when `tkinterdnd2` is installed)
+- All extraction options via checkboxes
+- Integrity check toggle
+- JSON/CSV/GeoJSON export with save dialogs
 
-- Drag and drop image files/folders (when `tkinterdnd2` is installed)
-- Add/remove paths manually
-- Toggle summary/hash/perceptual hash/duplicates/similar/related/privacy options
-- Configure similarity threshold and optional redaction directory
-- Export JSON, CSV, and optional GeoJSON
+## Package Structure
+
+```
+src/image_metadata/
+├── __init__.py       # Public API re-exports
+├── __main__.py       # python -m image_metadata
+├── cli.py            # CLI with extract/rename/compare subcommands
+├── constants.py      # Extension lists, EXIF field names, IPTC tag map
+├── utils.py          # Timestamp parsing, type conversion, file I/O
+├── hashing.py        # SHA-256, dHash, Hamming distance
+├── discovery.py      # File iteration, extension normalization, sidecar discovery
+├── extraction.py     # EXIF/GPS/IPTC/ICC decoding, camera summary, pipeline
+├── grouping.py       # Duplicate and similarity clustering (union-find)
+├── privacy.py        # Privacy audit, integrity checks, metadata redaction
+├── rendering.py      # JSON, CSV, GeoJSON renderers
+├── summary.py        # Aggregate statistics builder
+├── comparison.py     # Metadata diff between two images
+├── rename.py         # Template-based batch renaming
+└── geocoding.py      # Optional reverse geocoding
+```
+
+## Development
+
+```bash
+# Install with dev dependencies
+pip install -e ".[dev]"
+
+# Run tests
+pytest
+
+# Run tests with coverage
+pytest --cov=image_metadata --cov-report=term-missing
+```
+
+## License
+
+MIT

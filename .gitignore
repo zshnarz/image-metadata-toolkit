@@ -8,6 +8,12 @@ build/
 .venv/
 venv/
 
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
 # IDE
 .vscode/
 .idea/
